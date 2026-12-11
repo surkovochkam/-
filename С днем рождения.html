@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>С днём рождения, подруга!</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; background:#0b0b1a; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  #fireworks { position:fixed; inset:0; display:block; }
+
+  .overlay {
+    position:fixed; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;
+    padding:24px; z-index:10; pointer-events:none;
+  }
+  h1 {
+    color:#fff; font-size:clamp(26px, 8vw, 46px); line-height:1.2;
+    text-shadow:0 0 18px rgba(255,120,200,.9), 0 0 40px rgba(120,180,255,.7);
+    animation:pulse 2.5s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.04)} }
+
+  .start-btn {
+    pointer-events:auto; margin-top:28px; padding:16px 34px;
+    font-size:18px; font-weight:600; color:#fff; border:none; border-radius:999px;
+    background:linear-gradient(135deg,#ff5fa2,#8a5cff);
+    box-shadow:0 8px 30px rgba(255,95,162,.6); cursor:pointer;
+    animation:glow 1.8s ease-in-out infinite;
+  }
+  @keyframes glow { 0%,100%{box-shadow:0 8px 30px rgba(255,95,162,.6)} 50%{box-shadow:0 8px 45px rgba(138,92,255,.9)} }
+
+  .player {
+    position:fixed; left:0; right:0; bottom:0; z-index:20;
+    display:none; gap:10px; padding:14px 14px calc(14px + env(safe-area-inset-bottom));
+    background:rgba(15,15,35,.75); backdrop-filter:blur(10px);
+    border-top:1px solid rgba(255,255,255,.12);
+  }
+  .player.show { display:flex; }
+  .song-btn {
+    flex:1; padding:13px 8px; font-size:15px; font-weight:600; color:#fff;
+    border:1px solid rgba(255,255,255,.25); border-radius:14px;
+    background:rgba(255,255,255,.08); cursor:pointer; transition:.2s;
+  }
+  .song-btn.active {
+    background:linear-gradient(135deg,#ff5fa2,#8a5cff); border-color:transparent;
+    box-shadow:0 4px 20px rgba(255,95,162,.5);
+  }
+</style>
+</head>
+<body>
+
+<canvas id="fireworks"></canvas>
+
+<div class="overlay">
+  <h1>С днём рождения,<br>подруга!</h1>
+  <button class="start-btn" id="startBtn">Нажми меня 🎉</button>
+</div>
+
+<div class="player" id="player">
+  <button class="song-btn active" data-src="Любе.mp3" data-title="Песня тебе!">Песня тебе!</button>
+  <button class="song-btn" data-src="Подруге.mp3" data-title="Ещё песня тебе!">Ещё песня тебе!</button>
+</div>
+
+<audio id="audio" preload="auto"></audio>
+
+<script>
+/* ---------- Салют ---------- */
+const canvas = document.getElementById('fireworks');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [], rockets = [];
+
+function resize() {
+  W = canvas.width = window.innerWidth * devicePixelRatio;
+  H = canvas.height = window.innerHeight * devicePixelRatio;
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+const COLORS = ['#ff5fa2','#8a5cff','#5ce1ff','#ffe45c','#7cff6b','#ff8a5c','#ffffff'];
+
+function launchRocket() {
+  const x = Math.random() * (window.innerWidth - 80) + 40;
+  rockets.push({
+    x, y: window.innerHeight + 10,
+    tx: x + (Math.random() - 0.5) * 80,
+    ty: window.innerHeight * (0.15 + Math.random() * 0.35),
+    vy: -(7 + Math.random() * 3),
+    color: COLORS[Math.floor(Math.random() * COLORS.length)]
+  });
+}
+
+function explode(x, y, color) {
+  const count = 55 + Math.floor(Math.random() * 40);
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = Math.random() * 5 + 1.5;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1,
+      decay: 0.012 + Math.random() * 0.015,
+      color: Math.random() < 0.25 ? '#ffffff' : color,
+      size: 1.5 + Math.random() * 2
+    });
+  }
+}
+
+function loop() {
+  ctx.fillStyle = 'rgba(11,11,26,0.18)';
+  ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+  if (Math.random() < 0.045 && rockets.length < 3) launchRocket();
+
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i];
+    r.y += r.vy;
+    r.x += (r.tx - r.x) * 0.02;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = r.color;
+    ctx.shadowBlur = 12; ctx.shadowColor = r.color;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    if (r.y <= r.ty) { explode(r.x, r.y, r.color); rockets.splice(i, 1); }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy;
+    p.vx *= 0.985; p.vy *= 0.985;
+    p.vy += 0.04;
+    p.life -= p.decay;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.max(p.life, 0);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.shadowBlur = 10; ctx.shadowColor = p.color;
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  requestAnimationFrame(loop);
+}
+loop();
+
+/* ---------- Аудио ---------- */
+const audio = document.getElementById('audio');
+const player = document.getElementById('player');
+const startBtn = document.getElementById('startBtn');
+const overlay = document.querySelector('.overlay');
+const buttons = document.querySelectorAll('.song-btn');
+let current = 0;
+
+function playSong(index) {
+  const btn = buttons[index];
+  current = index;
+  buttons.forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  audio.src = btn.dataset.src;
+  audio.play().catch(() => {});
+}
+
+startBtn.addEventListener('click', () => {
+  overlay.style.display = 'none';
+  player.classList.add('show');
+  playSong(0);
+  for (let i = 0; i < 4; i++) setTimeout(launchRocket, i * 180);
+});
+
+buttons.forEach((btn, i) => {
+  btn.addEventListener('click', () => playSong(i));
+});
+
+audio.addEventListener('ended', () => {
+  for (let i = 0; i < 3; i++) setTimeout(launchRocket, i * 200);
+});
+</script>
+</body>
+</html>
